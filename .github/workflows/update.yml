@@ -1,0 +1,34 @@
+name: Update stock data
+
+on:
+  schedule:
+    - cron: "*/15 13-21 * * 1-5"   # every 15 min during US market hours (UTC)
+    - cron: "30 23 * * *"          # once a day outside market hours
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch data from TradingView + Yahoo Finance
+        run: python update_data.py
+      - name: App icons + manifest
+        run: python make_icons.py
+      - name: Commit data
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data.json icon-192.png icon-512.png manifest.json
+          git diff --cached --quiet || (git commit -m "Update data $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
